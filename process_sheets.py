@@ -1,7 +1,13 @@
 import os
 import json
 import base64
+import socket
 import requests
+import requests.packages.urllib3.util.connection as urllib3_cn
+
+# Force IPv4 to avoid [Errno 101] Network is unreachable on GitHub Actions
+urllib3_cn.allowed_gai_family = lambda: socket.AF_INET
+
 import trafilatura
 from bs4 import BeautifulSoup
 from google import genai
