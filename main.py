@@ -190,24 +190,29 @@ def get_pexels_image_url(search_query):
         print("Missing PEXELS_API_KEY secret. Skipping Pexels image lookup.")
         return None
 
-    try:
-        headers = {"Authorization": PEXELS_API_KEY}
-        url = f"https://api.pexels.com/v1/search?query={search_query}&per_page=1&orientation=landscape"
-        res = requests.get(url, headers=headers, timeout=10)
-       
-        if res.status_code == 200:
-            data = res.json()
-            photos = data.get("photos", [])
-            if photos:
-                image_url = photos[0]["src"]["large"]
-                print(f"Pexels image found for '{search_query}': {image_url}")
-                return image_url
+    headers = {"Authorization": PEXELS_API_KEY}
+    fallback_queries = [search_query, "Sri Lanka", "news"]
+
+    for q in fallback_queries:
+        if not q or str(q).strip().lower() == "none":
+            continue
+        try:
+            url = f"https://api.pexels.com/v1/search?query={q}&per_page=1&orientation=landscape"
+            res = requests.get(url, headers=headers, timeout=10)
+           
+            if res.status_code == 200:
+                data = res.json()
+                photos = data.get("photos", [])
+                if photos:
+                    image_url = photos[0]["src"]["large"]
+                    print(f"Pexels image found for '{q}': {image_url}")
+                    return image_url
+                else:
+                    print(f"No Pexels photos found for query: '{q}', trying next fallback...")
             else:
-                print(f"No Pexels photos found for query: '{search_query}'")
-        else:
-            print(f"Pexels API error. Status: {res.status_code}, Response: {res.text}")
-    except Exception as e:
-        print(f"Pexels fetch error: {e}")
+                print(f"Pexels API error. Status: {res.status_code}, Response: {res.text}")
+        except Exception as e:
+            print(f"Pexels fetch error for '{q}': {e}")
     return None
 
 def upload_image_to_wordpress(image_url):
@@ -404,6 +409,10 @@ def run_pipeline():
         media_id = None
         if image_url:
             media_id = upload_image_to_wordpress(image_url)
+
+        if not media_id:
+            print(f"Skipping '{article_data['title']}' because no image could be attached.")
+            continue
            
         success = post_to_wordpress(article_data["title"], article_data["content"], article_data, featured_media_id=media_id)
         if success:
